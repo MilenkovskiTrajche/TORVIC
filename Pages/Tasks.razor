@@ -1,0 +1,150 @@
+﻿@page "/tasks"
+@using TaskTracker.Models
+@using TaskTracker.Services
+@inject TaskService TaskService
+
+<h2 class="mb-4 text-primary">Task Tracker</h2>
+
+<div class="card mb-4 shadow-sm p-3 bg-light rounded">
+    <div class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <input placeholder="Task title" @bind="newTitle" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <input type="date" @bind="newDueDate" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" @onclick="AddTask">
+                <i class="bi bi-plus-circle"></i> Add
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="mb-3 d-flex align-items-center gap-2">
+    <button class="@GetFilterClass("All")" @onclick="@(() => SetFilter("All"))">All</button>
+    <button class="@GetFilterClass("Completed")" @onclick="@(() => SetFilter("Completed"))">Completed</button>
+    <button class="@GetFilterClass("Active")" @onclick="@(() => SetFilter("Active"))">Active</button>
+    <span class="ms-auto fw-semibold">Active tasks: @TaskService.ActiveCount()</span>
+</div>
+
+
+<table class="table table-hover align-middle shadow-sm">
+    <thead class="table-dark">
+        <tr>
+            <th>Title</th>
+            <th>Start Date</th>
+            <th>Due Date</th>
+            <th>Completed</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var task in filteredTasks)
+        {
+            <tr class="@GetTaskRowClass(task)">
+                <td>@task.Title</td>
+                <td>@task.StartDate</td>
+                <td>@task.DueDate</td>
+                <td class="text-center align-middle">
+                    <div class="form-check d-flex justify-content-center m-0">
+                        <input class="form-check-input" type="checkbox"
+                               checked="@task.IsCompleted"
+                               @onchange="(e) => ToggleComplete(task)" />
+                    </div>
+                </td>
+
+                <td>
+                    <button class="btn btn-danger btn-sm" @onclick="() => DeleteTask(task)">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+
+</table>
+
+@code {
+    private string newTitle = "";
+    private DateTime? newDueDate = null;
+    private string filter = "All";
+    private List<TaskItem> filteredTasks = new();
+
+    protected override void OnInitialized()
+    {
+        ApplyFilter();
+    }
+
+    private void AddTask()
+    {
+        if (string.IsNullOrWhiteSpace(newTitle) || newDueDate == null)
+            return;
+
+        var task = new TaskItem
+        {
+            Title = newTitle,
+            StartDate = DateTime.Now.ToString("yyyy-MM-dd"),
+            DueDate = newDueDate.Value.ToString("yyyy-MM-dd"),
+            IsCompleted = false
+        };
+
+        TaskService.AddTask(task);
+
+        newTitle = "";
+        newDueDate = null;
+
+        ApplyFilter();
+    }
+
+    private void DeleteTask(TaskItem task)
+    {
+        TaskService.DeleteTask(task);
+        ApplyFilter();
+    }
+
+    private void SetFilter(string f)
+    {
+        filter = f;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        filteredTasks = TaskService.FilterTasks(filter);
+    }
+
+    private void ToggleComplete(TaskItem task)
+    {
+        TaskService.ToggleComplete(task);
+        ApplyFilter();
+    }
+
+    private string GetFilterClass(string filterName)
+    {
+        var baseClass = "btn";
+
+        if (filter == filterName)
+        {
+            return filterName switch
+            {
+                "All" => baseClass + " btn-secondary",
+                "Completed" => baseClass + " btn-success",
+                "Active" => baseClass + " btn-warning",
+                _ => baseClass + " btn-outline-secondary"
+            };
+        }
+        else
+        {
+            return baseClass + " btn-outline-secondary";
+        }
+    }
+
+    private string GetTaskRowClass(TaskItem task)
+    {
+        if (task.IsCompleted)
+            return "table-success";
+        else
+            return "table-warning";
+    }
+}
